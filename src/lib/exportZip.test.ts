@@ -34,10 +34,10 @@ function task(overrides: Partial<TaskRecord> = {}): TaskRecord {
 const exportedAt = 1_700_000_000_000
 
 describe('export zip', () => {
-  it('builds and reads a backup without changing the single-file manifest shape', async () => {
+  it.each(['png', 'gif'])('round-trips %s backups without changing format, bytes or manifest shape', async format => {
     const image = {
       id: 'image-a',
-      dataUrl: 'data:image/png;base64,AQID',
+      dataUrl: `data:image/${format};base64,AQID`,
       createdAt: exportedAt - 1000,
       source: 'generated' as const,
     }
@@ -60,7 +60,7 @@ describe('export zip', () => {
     expect(result.manifest.backupPart).toBeUndefined()
     expect(result.manifest.tasks).toHaveLength(1)
     expect(result.manifest.imageFiles?.[image.id]).toMatchObject({
-      path: 'images/image-a.png',
+      path: `images/image-a.${format}`,
       createdAt: exportedAt - 1000,
       source: 'generated',
       width: 64,

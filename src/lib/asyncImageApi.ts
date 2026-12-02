@@ -1,6 +1,7 @@
 import type { ApiProfile, AsyncImageResult, AsyncRemoteStatus, TaskParams } from '../types'
 import { dataUrlToBlob, imageDataUrlToPngBlob, maskDataUrlToPngBlob } from './canvasImage'
-import { assertImageInputPayloadSize, assertMaskEditFileSize, createApiResponseError, pickActualParams, type CallApiOptions } from './imageApiShared'
+import { assertImageInputPayloadSize, assertMaskEditFileSize, createApiResponseError, MIME_MAP, pickActualParams, type CallApiOptions } from './imageApiShared'
+import { outputFormatForModel, supportsOutputCompression } from './paramCompatibility'
 
 export const CCTQ_ORIGIN = 'https://www.cctq.ai'
 const API_ROOT = `${CCTQ_ORIGIN}/v1/images`
@@ -56,10 +57,15 @@ async function responseJson(response: Response) {
 /** Build exactly one n=1 request; no network side effects. Preserve mask/reference semantics. */
 export async function prepareAsyncImageRequest(opts: CallApiOptions, profile: ApiProfile): Promise<{ url: string; init: RequestInit }> {
   const { params, inputImageDataUrls, maskDataUrl } = opts
+  const format = outputFormatForModel(params.output_format, profile.model)
   const prompt = `Use the following text as the complete prompt. Do not rewrite it:\n${opts.prompt}`
   const common: Record<string, unknown> = { model: profile.model, prompt, n: 1, size: params.size,
-    output_format: params.output_format, moderation: params.moderation, async: true, stream: false }
-  if (params.output_format !== 'png' && params.output_compression != null) common.output_compression = params.output_compression
+    output_format: format, moderation: params.moderation, async: true, stream: false }
+  if (format === 'gif') {
+    common.frame_count = 12
+    common.frame_duration_ms = 200
+  }
+  if (supportsOutputCompression(format) && params.output_compression != null) common.output_compression = params.output_compression
   if (!inputImageDataUrls.length) {
     if (maskDataUrl) throw new Error('遮罩缺少主图')
     return { url: `${API_ROOT}/generations`, init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(common) } }
@@ -131,7 +137,7 @@ export async function downloadAsyncImage(id: string, url: string, key: string, s
   return authenticated(trustedResultUrl(id, url), key, {}, 60, signal, async response => {
     if (!response.ok) { await responseJson(response); throw new Error(`下载失败 HTTP ${response.status}`) }
     const blob = await response.blob()
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(blob.type) || !blob.size) throw new Error('返回内容不是受支持的图片')
+    if (!Object.values(MIME_MAP).includes(blob.type) || !blob.size) throw new Error('返回内容不是受支持的图片')
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob)
     })

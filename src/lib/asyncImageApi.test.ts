@@ -10,6 +10,30 @@ const json = (value: unknown, status = 200) => new Response(JSON.stringify(value
 afterEach(() => vi.unstubAllGlobals())
 
 describe('CCTQ async protocol', () => {
+  it.each(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'])('sends GIF defaults in generation and edit requests for %s', async model => {
+    const params = { ...opts.params, output_format: 'gif', output_compression: 80 } as const
+    const req = await prepareAsyncImageRequest({ ...opts, params }, { ...profile, model })
+    const body = JSON.parse(String(req.init.body))
+    expect(body).toMatchObject({ model, output_format: 'gif', frame_count: 12, frame_duration_ms: 200, n: 1 })
+    expect(body).not.toHaveProperty('output_compression')
+    const edit = await prepareAsyncImageRequest({ ...opts, params, inputImageDataUrls: ['data:image/png;base64,YQ=='] }, { ...profile, model })
+    const form = edit.init.body as FormData
+    expect([form.get('output_format'), form.get('frame_count'), form.get('frame_duration_ms')]).toEqual(['gif', '12', '200'])
+    expect(form.has('output_compression')).toBe(false)
+  })
+  it('never sends GIF-only fields for a stale GIF selection or a still image', async () => {
+    for (const [model, requested, expected] of [
+      ['gpt-image-2.5-flare', 'gif', 'png'], ['gpt-image-2.6-flare', 'png', 'png'],
+      ['gpt-image-2.6-sunburst', 'jpeg', 'jpeg'], ['gpt-image-2', 'webp', 'webp'],
+    ] as const) {
+      const req = await prepareAsyncImageRequest({ ...opts, params: { ...opts.params, output_format: requested, output_compression: 80 } }, { ...profile, model })
+      const body = JSON.parse(String(req.init.body))
+      expect(body.output_format).toBe(expected)
+      expect(body.output_compression).toBe(expected === 'png' ? undefined : 80)
+      expect(body).not.toHaveProperty('frame_count')
+      expect(body).not.toHaveProperty('frame_duration_ms')
+    }
+  })
   it('prepares one async request, preserves size and guard, without synchronous response_format or quality', async () => {
     const request = await prepareAsyncImageRequest(opts, profile)
     expect(JSON.parse(String(request.init.body))).toMatchObject({ model: 'gpt-image-2.6-flare', n: 1, async: true, stream: false, size: 'auto' })

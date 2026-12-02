@@ -1,9 +1,10 @@
 import type { ApiErrorResponseSnapshot, AppSettings, TaskParams } from '../types'
 
-export const MIME_MAP: Record<string, string> = {
+export const MIME_MAP: Record<TaskParams['output_format'], string> = {
   png: 'image/png',
   jpeg: 'image/jpeg',
   webp: 'image/webp',
+  gif: 'image/gif',
 }
 
 export const MAX_MASK_EDIT_FILE_BYTES = 50 * 1024 * 1024
@@ -274,7 +275,7 @@ export function pickActualParams(source: unknown): Partial<TaskParams> {
   if (record.quality === 'auto' || record.quality === 'low' || record.quality === 'medium' || record.quality === 'high') {
     actualParams.quality = record.quality
   }
-  if (record.output_format === 'png' || record.output_format === 'jpeg' || record.output_format === 'webp') {
+  if (record.output_format === 'png' || record.output_format === 'jpeg' || record.output_format === 'webp' || record.output_format === 'gif') {
     actualParams.output_format = record.output_format
   }
   if (typeof record.output_compression === 'number') actualParams.output_compression = record.output_compression

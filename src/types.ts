@@ -44,7 +44,7 @@ export interface AppSettings {
 export interface TaskParams {
   size: string
   quality: 'auto' | 'low' | 'medium' | 'high'
-  output_format: 'png' | 'jpeg' | 'webp'
+  output_format: 'png' | 'jpeg' | 'webp' | 'gif'
   output_compression: number | null
   moderation: 'auto' | 'low'
   n: number

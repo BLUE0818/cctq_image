@@ -259,6 +259,7 @@ function bytesToDataUrl(bytes: Uint8Array, filePath: string): string {
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
     webp: 'image/webp',
+    gif: 'image/gif',
   }
   let binary = ''
   for (let index = 0; index < bytes.length; index++) binary += String.fromCharCode(bytes[index])

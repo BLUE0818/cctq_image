@@ -4,6 +4,18 @@ import { normalizeImageSize } from './size'
 
 export const MAX_OPENAI_OUTPUT_IMAGES = 10
 
+export function supportsGifOutput(model: string) {
+  return model === 'gpt-image-2.6-flare' || model === 'gpt-image-2.6-sunburst'
+}
+
+export function outputFormatForModel(format: TaskParams['output_format'], model: string) {
+  return format === 'gif' && !supportsGifOutput(model) ? DEFAULT_PARAMS.output_format : format
+}
+
+export function supportsOutputCompression(format: TaskParams['output_format']) {
+  return format === 'jpeg' || format === 'webp'
+}
+
 export function getOutputImageLimitForSettings(settings: AppSettings) {
   return MAX_OPENAI_OUTPUT_IMAGES
 }
@@ -17,6 +29,7 @@ export function normalizeParamsForSettings(
   const outputImageLimit = getOutputImageLimitForSettings(settings)
   const nextParams: TaskParams = {
     ...params,
+    output_format: outputFormatForModel(params.output_format, activeProfile.model),
     size: normalizeImageSize(params.size) || DEFAULT_PARAMS.size,
     n: Math.min(outputImageLimit, Math.max(1, params.n || DEFAULT_PARAMS.n)),
   }
@@ -25,8 +38,7 @@ export function normalizeParamsForSettings(
     nextParams.quality = DEFAULT_PARAMS.quality
   }
 
-
-  if (nextParams.output_format === 'png') {
+  if (!supportsOutputCompression(nextParams.output_format)) {
     nextParams.output_compression = DEFAULT_PARAMS.output_compression
   }
 
