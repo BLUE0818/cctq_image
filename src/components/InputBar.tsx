@@ -4,7 +4,7 @@ import { useStore, submitTask, addImageFromFile, updateTaskInStore, removeMultip
 import { ensureImageCached, getCachedImage } from '../lib/imageCache'
 import { DEFAULT_PARAMS } from '../types'
 import { getActiveApiProfile, normalizeSettings } from '../lib/apiProfiles'
-import { getChangedParams, getOutputImageLimitForSettings, normalizeParamsForSettings } from '../lib/paramCompatibility'
+import { getChangedParams, getOutputImageLimitForSettings, normalizeParamsForSettings, supportsGifOutput, supportsOutputCompression } from '../lib/paramCompatibility'
 import { getAtImageQuery, getImageMentionLabel, getPromptMentionParts, imageMentionMatches, insertImageMention } from '../lib/promptImageMentions'
 import { normalizeImageSize } from '../lib/size'
 import { createMaskPreviewDataUrl } from '../lib/canvasImage'
@@ -231,7 +231,7 @@ export default function InputBar() {
   ), [activeProfile.id, currentActiveProfile.id, settings])
   const hasSubmitApiConfig = Boolean(activeProfile.apiKey)
   const canSubmit = Boolean(prompt.trim() && hasSubmitApiConfig)
-  const compressionDisabled = params.output_format === 'png'
+  const compressionDisabled = !supportsOutputCompression(params.output_format)
   const outputImageLimit = getOutputImageLimitForSettings(effectiveSettings)
   const nLimitHintText = `最大请求数量为 ${outputImageLimit}`
   const nTimeoutHintText = '大于 1 的数量很可能会超时'
@@ -1167,11 +1167,12 @@ export default function InputBar() {
         <span className="text-gray-400 dark:text-gray-500 ml-1">格式</span>
         <Select
           value={params.output_format}
-          onChange={(val) => setParams({ output_format: val as any })}
+          onChange={(val) => setParams({ output_format: val })}
           options={[
             { label: 'PNG', value: 'png' },
             { label: 'JPEG', value: 'jpeg' },
             { label: 'WebP', value: 'webp' },
+            ...(supportsGifOutput(activeProfile.model) ? [{ label: 'GIF', value: 'gif' }] : []),
           ]}
           className={selectClass}
         />
