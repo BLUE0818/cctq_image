@@ -24,6 +24,12 @@ export interface ModalAnnouncement {
   enabled?: boolean
 }
 
+const image26Announcement = {
+  id: '20261202-151551-image-2-6-models',
+  title: '模型上新',
+  message: '已上架gpt-image-2.6-flare、gpt-image-2.6-sunburst模型。',
+}
+
 const image25Announcement = {
   id: '20260920-155043-image-2-5-models',
   title: '模型上新',
@@ -37,6 +43,10 @@ const asyncGenerationAnnouncement = {
 }
 
 export const modalAnnouncements: ModalAnnouncement[] = [
+  {
+    ...image26Announcement,
+    confirmText: '我知道了',
+  },
   {
     ...image25Announcement,
     confirmText: '我知道了',
@@ -64,6 +74,11 @@ export const modalAnnouncements: ModalAnnouncement[] = [
 ]
 
 export const timelineAnnouncements: TimelineAnnouncement[] = [
+  {
+    ...image26Announcement,
+    meta: '2026-12-02',
+    tone: 'success',
+  },
   {
     ...image25Announcement,
     meta: '2026-09-20',
