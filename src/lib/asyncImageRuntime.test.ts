@@ -49,6 +49,15 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('durable async generation lifecycle', () => {
+  it('submits with the model saved at click time even if the same profile has since switched models', async () => {
+    const f = await fixture()
+    f.set({ ...f.disk(), apiModel: 'gpt-image-2.6-sunburst' })
+    vi.mocked(f.deps.profile).mockReturnValue({ ...profile, model: 'gpt-image-2' })
+    const op = f.runtime.run('local', initial)
+    await vi.advanceTimersByTimeAsync(5000)
+    await op
+    expect(prepareAsyncImageRequest).toHaveBeenCalledWith(initial.opts, expect.objectContaining({ model: 'gpt-image-2.6-sunburst' }))
+  })
   it('persists acknowledged id before waiting 5s, atomically saves image/reference, no total timeout', async () => {
     const f = await fixture(); const op = f.runtime.run('local', initial); await flush()
     expect(f.disk().asyncGeneration!.slots[0].remoteId).toBe('r0')

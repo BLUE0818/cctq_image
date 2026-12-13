@@ -29,9 +29,20 @@ describe('CCTQ async protocol', () => {
       const req = await prepareAsyncImageRequest({ ...opts, params: { ...opts.params, output_format: requested, output_compression: 80 } }, { ...profile, model })
       const body = JSON.parse(String(req.init.body))
       expect(body.output_format).toBe(expected)
-      expect(body.output_compression).toBe(expected === 'png' ? undefined : 80)
+      expect(body).not.toHaveProperty('output_compression')
       expect(body).not.toHaveProperty('frame_count')
       expect(body).not.toHaveProperty('frame_duration_ms')
+    }
+  })
+  it('omits retired options from JSON and multipart even with saved JPEG settings', async () => {
+    const params = { ...DEFAULT_PARAMS, output_format: 'jpeg', quality: 'high', output_compression: 80, moderation: 'low' } as const
+    const generation = await prepareAsyncImageRequest({ ...opts, params }, profile)
+    const edit = await prepareAsyncImageRequest({ ...opts, params, inputImageDataUrls: ['data:image/png;base64,YQ=='] }, profile)
+    const body = JSON.parse(String(generation.init.body))
+    const form = edit.init.body as FormData
+    for (const key of ['quality', 'output_compression', 'moderation']) {
+      expect(body).not.toHaveProperty(key)
+      expect(form.has(key)).toBe(false)
     }
   })
   it('prepares one async request, preserves size and guard, without synchronous response_format or quality', async () => {

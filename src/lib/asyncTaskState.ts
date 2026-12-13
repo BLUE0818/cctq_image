@@ -72,12 +72,12 @@ export function canResumeSlot(slot: AsyncImageSlot) {
   return Boolean(slot.remoteId && slot.phase === 'paused')
 }
 
-export function asyncTaskLabel(task: TaskRecord) {
-  const slots = visibleAsyncSlots(task)
+export function asyncTaskLabel(task: TaskRecord, slots = visibleAsyncSlots(task)) {
+  if (slots.length === 1) return asyncSlotLabel(slots[0])
   const completed = slots.filter(s => s.phase === 'saved').length
-  if (task.status === 'done') return slots.some(s => s.phase === 'failed') ? '部分完成' : '已完成'
-  if (task.status === 'paused') return '等待手动继续'
+  if (task.status === 'done') return completed < slots.length ? `部分完成 · ${completed}/${slots.length}` : '已完成'
   if (task.status === 'error') return '失败'
-  const labels = [...new Set(slots.filter(s => activePhases.has(s.phase)).map(asyncSlotLabel))]
-  return `${labels.join(' / ')}${slots.length > 1 ? ` · 已完成 ${completed}/${slots.length}` : ''}`
+  const labels = new Set(slots.filter(s => activePhases.has(s.phase)).map(asyncSlotLabel))
+  const stage = task.status === 'paused' ? '已暂停' : labels.size === 1 ? [...labels][0] : '处理中'
+  return `${stage} · 已完成 ${completed}/${slots.length}`
 }

@@ -6,6 +6,7 @@ import { formatImageRatio } from '../lib/size'
 import { getParamDisplay, ActualValueBadge } from '../lib/paramDisplay'
 import { DEFAULT_IMAGES_MODEL } from '../lib/apiProfiles'
 import { asyncTaskLabel } from '../lib/asyncTaskState'
+import { PauseIcon, SpinnerIcon } from './icons'
 
 interface Props {
   task: TaskRecord
@@ -115,13 +116,13 @@ export default function TaskCard({
   }, [task.status])
 
   // 加载缩略图
+  const coverImageId = task.outputImages?.[0]
   useEffect(() => {
     setCoverRatio('')
     setCoverSize('')
     setThumbSrc('')
 
     let cancelled = false
-    const imageId = task.outputImages?.[0]
     let unsubscribe: (() => void) | undefined
 
     const applyThumbnail = (thumbnail: { dataUrl: string; width?: number; height?: number }) => {
@@ -133,9 +134,9 @@ export default function TaskCard({
       }
     }
 
-    if (imageId) {
-      unsubscribe = subscribeImageThumbnail(imageId, applyThumbnail)
-      ensureImageThumbnailCached(imageId).then((thumbnail) => {
+    if (coverImageId) {
+      unsubscribe = subscribeImageThumbnail(coverImageId, applyThumbnail)
+      ensureImageThumbnailCached(coverImageId).then((thumbnail) => {
         if (cancelled || !thumbnail) return
         applyThumbnail(thumbnail)
       }).catch(() => {
@@ -147,7 +148,7 @@ export default function TaskCard({
       cancelled = true
       unsubscribe?.()
     }
-  }, [task.outputImages])
+  }, [coverImageId])
 
   const duration = (() => {
     let seconds: number
@@ -181,7 +182,7 @@ export default function TaskCard({
   const showFormat = task.params.output_format !== 'png' || formatDisplay.isMismatch
 
   const nDisplay = getParamDisplay(task, 'n')
-  const showN = task.params.n > 1 || nDisplay.isMismatch
+  const showN = (!task.asyncGeneration || task.status === 'done') && (task.params.n > 1 || nDisplay.isMismatch)
   const outputErrorCount = task.outputErrors?.length ?? 0
   const outputSuccessCount = task.outputImages?.length ?? 0
   const requestedOutputCount = Math.max(task.params.n, outputSuccessCount + outputErrorCount)
@@ -250,28 +251,11 @@ export default function TaskCard({
       <div className="flex h-40">
         {/* 左侧图片区域 */}
         <div className="w-40 min-w-[10rem] h-full bg-gray-100 dark:bg-black/20 relative flex items-center justify-center overflow-hidden flex-shrink-0">
-          {task.status === 'running' && !thumbSrc && (
-            <div className="flex flex-col items-center gap-2">
-              <svg
-                className="w-8 h-8 text-blue-400 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                />
-              </svg>
-              <span role="status" aria-label="任务状态" className="text-xs text-gray-500 dark:text-gray-400 px-2 text-center">{task.asyncGeneration ? asyncTaskLabel(task) : '生成中...'}</span>
+          {(task.status === 'running' || task.status === 'paused') && !thumbSrc && (
+            <div className="flex flex-col items-center gap-2 px-2 text-center text-xs text-gray-500 dark:text-gray-400">
+              {task.status === 'paused' ? <PauseIcon className="h-8 w-8 text-amber-500" /> : <SpinnerIcon className="h-7 w-7 text-blue-400 motion-safe:animate-spin" />}
+              <span role="status" aria-label="任务状态">{task.asyncGeneration ? asyncTaskLabel(task) : '生成中…'}</span>
+              {showRunningTimer && <span className="font-mono tabular-nums">{duration}</span>}
             </div>
           )}
           {task.status === 'error' && !thumbSrc && (
@@ -310,9 +294,8 @@ export default function TaskCard({
               )}
             </>
           )}
-          {task.status === 'paused' && !thumbSrc && <span role="status" aria-label="任务状态" className="text-xs text-amber-600 dark:text-amber-400 px-2 text-center">等待手动继续</span>}
           {showImageStatus && thumbSrc && (
-            <span role="status" aria-label="任务状态" className="absolute inset-x-0 bottom-0 bg-black/65 px-2 py-1.5 text-center text-xs leading-relaxed text-white backdrop-blur-sm">
+            <span role="status" aria-label="任务状态" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-2 pt-5 text-center text-xs leading-relaxed text-white">
               {asyncTaskLabel(task)}
             </span>
           )}
@@ -332,8 +315,8 @@ export default function TaskCard({
             </svg>
           )}
           {/* 运行中显示耗时，完成后显示封面图比例与分辨率标签 */}
-          <div className="absolute top-1.5 left-1.5 flex items-center gap-1">
-            {showRunningTimer || task.status !== 'done' || !coverRatio || !coverSize ? (
+          {thumbSrc && (task.status !== 'paused' || coverSize) && <div className="absolute top-1.5 left-1.5 flex items-center gap-1">
+            {showRunningTimer || !coverRatio || !coverSize ? (
               <span className="flex items-center gap-1 bg-black/50 text-white text-[10px] sm:text-xs px-1.5 py-0.5 rounded backdrop-blur-sm font-mono">
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -350,7 +333,7 @@ export default function TaskCard({
                 </span>
               </>
             )}
-          </div>
+          </div>}
         </div>
 
         {/* 右侧信息区域 */}
