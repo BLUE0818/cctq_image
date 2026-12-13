@@ -168,19 +168,15 @@ export default function DetailModal() {
   }, [currentOutputImageId])
 
   useEffect(() => {
-    const updateImageLabelLeft = () => {
-      const panel = imagePanelRef.current
-      const image = mainImageRef.current
-      if (!panel || !image) return
+    const panel = imagePanelRef.current
+    const image = mainImageRef.current
+    if (!panel || !image) return
 
-      const panelRect = panel.getBoundingClientRect()
-      const imageRect = image.getBoundingClientRect()
-      setImageLabelLeft(Math.max(8, imageRect.left - panelRect.left))
-    }
-
-    updateImageLabelLeft()
-    window.addEventListener('resize', updateImageLabelLeft)
-    return () => window.removeEventListener('resize', updateImageLabelLeft)
+    // 展开任务记录也会改变预览图的大小和居中位置。
+    const observer = new ResizeObserver(() => setImageLabelLeft(Math.max(8, image.offsetLeft)))
+    observer.observe(panel)
+    observer.observe(image)
+    return () => observer.disconnect()
   }, [currentOutputPreviewSrc])
 
   useEffect(() => {
@@ -370,7 +366,7 @@ export default function DetailModal() {
       <div
         ref={modalRef}
         role="dialog" aria-modal="true" aria-label="任务详情"
-        className="relative bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] rounded-3xl shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] max-w-4xl w-full max-h-[92dvh] md:h-[min(90dvh,30rem)] overflow-hidden flex flex-col md:flex-row z-10 ring-1 ring-black/5 dark:ring-white/10 animate-modal-in"
+        className="relative bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] rounded-3xl shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] w-full max-h-[92dvh] md:max-w-[clamp(56rem,84dvw,104rem)] md:min-h-[min(90dvh,clamp(30rem,45dvw,50rem))] overflow-hidden flex flex-col md:flex-row z-10 ring-1 ring-black/5 dark:ring-white/10 animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -382,7 +378,7 @@ export default function DetailModal() {
         </button>
 
         {/* 左侧：图片 */}
-        <div ref={imagePanelRef} className={`relative flex w-full shrink-0 items-center justify-center bg-gray-100 dark:bg-black/20 md:h-auto md:w-1/2 ${currentOutputImageId || currentOutputError || task.status === 'error' ? 'h-[min(34dvh,16rem)]' : 'h-[min(24dvh,11rem)]'}`}>
+        <div ref={imagePanelRef} className={`relative flex w-full shrink-0 items-center justify-center bg-gray-100 dark:bg-black/20 md:h-auto md:w-1/2 md:[contain:size] ${currentOutputImageId || currentOutputError || task.status === 'error' ? 'h-[min(34dvh,16rem)]' : 'h-[min(24dvh,11rem)]'}`}>
           {outputLen > 0 && currentOutputPreviewSrc && (
             <>
               <img
@@ -390,11 +386,7 @@ export default function DetailModal() {
                 src={currentOutputPreviewSrc}
                 data-image-id={currentOutputImageId}
                 className="saveable-image max-w-[calc(100%-2rem)] max-h-[calc(100%-2rem)] object-contain cursor-pointer"
-                onLoad={() => {
-                  const panel = imagePanelRef.current
-                  const image = mainImageRef.current
-                  if (!panel || !image) return
-
+                onLoad={({ currentTarget: image }) => {
                   if (currentOutputImageId && image.naturalWidth > 0 && image.naturalHeight > 0) {
                     setImageRatios((prev) => ({
                       ...prev,
@@ -405,10 +397,6 @@ export default function DetailModal() {
                       [currentOutputImageId]: `${image.naturalWidth}×${image.naturalHeight}`,
                     }))
                   }
-
-                  const panelRect = panel.getBoundingClientRect()
-                  const imageRect = image.getBoundingClientRect()
-                  setImageLabelLeft(Math.max(8, imageRect.left - panelRect.left))
                 }}
                 onClick={() =>
                   setLightboxImageId(currentOutputImageId, task.outputImages)
@@ -688,7 +676,7 @@ export default function DetailModal() {
               </div>
             )}
 
-            <dl aria-label="生成信息" className="grid grid-cols-[4rem_minmax(0,1fr)] gap-y-2.5 border-t border-gray-200/70 pt-4 text-xs leading-5 text-gray-700 dark:border-white/[0.08] dark:text-gray-300 [&>dt]:text-gray-500 dark:[&>dt]:text-gray-400">
+            <dl aria-label="生成信息" className="grid grid-cols-[4rem_minmax(0,1fr)] gap-y-2.5 border-t border-gray-200/70 pt-4 text-xs leading-5 text-gray-700 dark:border-white/[0.08] dark:text-gray-300 [&>dt]:text-gray-500 dark:[&>dt]:text-gray-400 xl:grid-cols-[4rem_minmax(0,1.2fr)_4rem_minmax(0,1fr)] xl:gap-y-3 xl:[&>dd:nth-child(4n+2)]:pr-3 2xl:text-sm">
               {showSourceInfo && <>
                 <dt>模型</dt><dd className="font-medium">{taskModel}</dd>
                 <dt>来源</dt><dd>{taskProviderName} · {taskProfileName}</dd>
@@ -705,7 +693,7 @@ export default function DetailModal() {
               {(task.params.output_compression != null || extraParams?.output_compression != null) && <>
                 <dt>压缩率</dt><dd><DetailParamValue task={task} paramKey="output_compression" actualParams={currentActualParams} /></dd>
               </>}
-              <dt>创建时间</dt><dd className="tabular-nums">{formatTime(task.createdAt)}</dd>
+              <dt className="xl:col-start-1">创建时间</dt><dd className="tabular-nums">{formatTime(task.createdAt)}</dd>
               {duration && (task.status !== 'running' || currentOutputImageId) && <><dt>耗时</dt><dd className="tabular-nums">{duration}</dd></>}
             </dl>
           </div>
