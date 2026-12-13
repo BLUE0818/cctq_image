@@ -47,7 +47,8 @@ export class AsyncImageRuntime {
     if (await credentialFingerprint(task.id, profile.apiKey) !== task.asyncGeneration?.credentialFingerprint) {
       throw new Error('原任务的 Key 已更换，请恢复提交时的 Key；不会使用当前其他 Key 或重新生成')
     }
-    return { ...profile, apiKey: profile.apiKey.trim() }
+    // A user can switch models while the task or its reference images are being saved.
+    return { ...profile, model: task.apiModel ?? profile.model, apiKey: profile.apiKey.trim() }
   }
 
   /** All slot commits are serialized; late results cannot recreate a deleted task. */

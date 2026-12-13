@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useStore, submitTask, addImageFromFile, updateTaskInStore, removeMultipleTasks, taskMatchesFilterStatus, taskMatchesSearchQuery } from '../store'
 import { ensureImageCached, getCachedImage } from '../lib/imageCache'
 import { DEFAULT_PARAMS } from '../types'
-import { getActiveApiProfile, normalizeSettings } from '../lib/apiProfiles'
+import { getActiveApiProfile, IMAGE_MODEL_OPTIONS, normalizeSettings } from '../lib/apiProfiles'
 import { getChangedParams, getOutputImageLimitForSettings, normalizeParamsForSettings, supportsGifOutput } from '../lib/paramCompatibility'
 import { getAtImageQuery, getImageMentionLabel, getPromptMentionParts, imageMentionMatches, insertImageMention } from '../lib/promptImageMentions'
 import { normalizeImageSize } from '../lib/size'
@@ -15,7 +15,7 @@ import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getT
 import Select from './Select'
 import SizePickerModal from './SizePickerModal'
 import ViewportTooltip from './ViewportTooltip'
-import { CloseIcon, CollapseIcon, ExpandIcon } from './icons'
+import { ChevronDownIcon, CloseIcon, CollapseIcon, ExpandIcon } from './icons'
 
 /** 通用悬浮气泡提示 */
 function ButtonTooltip({ visible, text }: { visible: boolean; text: ReactNode }) {
@@ -50,6 +50,7 @@ export default function InputBar() {
   const params = useStore((s) => s.params)
   const setParams = useStore((s) => s.setParams)
   const settings = useStore((s) => s.settings)
+  const setSettings = useStore((s) => s.setSettings)
   const reusedTaskApiProfileId = useStore((s) => s.reusedTaskApiProfileId)
   const setShowSettings = useStore((s) => s.setShowSettings)
   const setLightboxImageId = useStore((s) => s.setLightboxImageId)
@@ -1037,8 +1038,27 @@ export default function InputBar() {
     )
   }
 
-  const renderParams = (cols: string) => (
-    <div className={`grid ${cols} gap-2 text-xs flex-1`}>
+  const paramsGrid = (
+    <div className="grid min-w-0 flex-1 grid-cols-[1.3fr_1.1fr_0.8fr] gap-2 text-xs sm:grid-cols-[minmax(12rem,2.3fr)_1.25fr_1fr_0.7fr]">
+      <label className="col-span-full flex min-w-0 flex-col gap-0.5 sm:col-span-1">
+        <span className="ml-1 text-gray-400 dark:text-gray-500">模型</span>
+        <span className="relative">
+          <select
+            name="model"
+            value={activeProfile.model}
+            onChange={(event) => {
+              const model = event.currentTarget.value
+              setSettings({ profiles: settings.profiles.map((profile) =>
+                profile.id === activeProfile.id ? { ...profile, model } : profile,
+              ) })
+            }}
+            className={`${selectClass} w-full cursor-pointer appearance-none pr-8 focus-visible:outline-blue-500 dark:[color-scheme:dark] [@media(pointer:coarse)]:min-h-12`}
+          >
+            {IMAGE_MODEL_OPTIONS.map((model) => <option key={model} value={model}>{model}</option>)}
+          </select>
+          <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+        </span>
+      </label>
       <label className="relative flex flex-col gap-0.5">
         <span className="text-gray-400 dark:text-gray-500 ml-1">尺寸</span>
         <button
@@ -1064,7 +1084,7 @@ export default function InputBar() {
           className={selectClass}
         />
       </label>
-      <label className="relative flex flex-col gap-0.5">
+      <label className="relative flex min-w-16 flex-col gap-0.5">
         <span className="text-gray-400 dark:text-gray-500 ml-1">数量</span>
         <input
           value={nInput}
@@ -1091,7 +1111,7 @@ export default function InputBar() {
           type="number"
           min={1}
           max={outputImageLimit}
-          className="px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.03] focus:outline-none text-xs transition-all duration-200 shadow-sm"
+          className="min-w-0 px-2 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.03] focus:outline-none text-xs transition-all duration-200 shadow-sm"
         />
         <ButtonTooltip
           visible={nLimitHintVisible || nTimeoutHintVisible}
@@ -1388,7 +1408,7 @@ export default function InputBar() {
           <div className="mt-3">
             {/* 桌面端布局 */}
             <div className="hidden sm:flex items-end justify-between gap-3">
-              {renderParams('grid-cols-3')}
+              {!isMobile && paramsGrid}
 
               <div className="flex gap-2 flex-shrink-0 mb-0.5">
                 <div
@@ -1437,8 +1457,8 @@ export default function InputBar() {
             {/* 移动端布局 */}
             <div className="sm:hidden flex flex-col gap-2">
               <div className={`collapse-section${mobileCollapsed ? ' collapsed' : ''}`}>
-                <div className="collapse-inner">
-                  {renderParams('grid-cols-[1.3fr_1.1fr_0.8fr]')}
+                <div className="collapse-inner" inert={mobileCollapsed}>
+                  {isMobile && paramsGrid}
                   <div className="h-2" />
                 </div>
               </div>

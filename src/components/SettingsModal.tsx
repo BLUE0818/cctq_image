@@ -4,10 +4,8 @@ import { isApiProxyAvailable, readClientDevProxyConfig } from '../lib/devProxy'
 import { useStore, exportData, importData, clearData } from '../store'
 import {
   createDefaultOpenAIProfile,
-  DEFAULT_IMAGES_MODEL,
   DEFAULT_OPENAI_PROFILE_ID,
   DEFAULT_SETTINGS,
-  IMAGE_MODEL_OPTIONS,
   getActiveApiProfile,
   normalizeImageModel,
   normalizeSettings,
@@ -28,7 +26,6 @@ function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
-const modelSelectOptions = IMAGE_MODEL_OPTIONS.map((model) => ({ label: model, value: model }))
 export default function SettingsModal() {
   const showSettings = useStore((s) => s.showSettings)
   const setShowSettings = useStore((s) => s.setShowSettings)
@@ -68,7 +65,6 @@ export default function SettingsModal() {
   const apiProxyAvailable = isApiProxyAvailable(readClientDevProxyConfig())
   const activeProfile = draft.profiles.find((profile) => profile.id === draft.activeProfileId) ?? draft.profiles[0] ?? getActiveApiProfile(draft)
   const apiProxyEnabled = apiProxyAvailable && activeProfile.provider === 'openai' && activeProfile.apiProxy
-  const activeModel = normalizeImageModel(activeProfile.model)
   const enabledZipDownloadRouteCount = ZIP_DOWNLOAD_ROUTE_OPTIONS.filter((option) => draft.zipDownloadRoutes.includes(option.route)).length
   const zipDownloadRouteSummary = enabledZipDownloadRouteCount
     ? `已开启 ${enabledZipDownloadRouteCount} 项使用压缩包进行批量下载的途径`
@@ -619,25 +615,6 @@ export default function SettingsModal() {
                   </button>
                 </div>
               </div>
-
-              <label className="block">
-                <span className="mb-1.5 block text-sm text-gray-600 dark:text-gray-300">
-                  模型 ID
-                </span>
-                <Select
-                  value={activeModel}
-                  onChange={(value) => {
-                    const model = String(value)
-                    updateActiveProfile({ model })
-                    commitActiveProfilePatch({ model })
-                  }}
-                  options={modelSelectOptions}
-                  className="w-full rounded-xl border border-gray-200/70 bg-white/60 px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-blue-300 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-gray-200 dark:focus:border-blue-500/50"
-                />
-                <div data-selectable-text className="mt-1.5 text-xs text-gray-500 dark:text-gray-500">
-                  Images API 需要使用 GPT Image 模型，例如 <code className="rounded bg-gray-100 px-1 py-0.5 dark:bg-white/[0.06]">{DEFAULT_IMAGES_MODEL}</code>。
-                </div>
-              </label>
 
               <label className="block">
                   <span className="mb-1.5 block text-sm text-gray-600 dark:text-gray-300">旧同步请求超时 (秒)</span>
