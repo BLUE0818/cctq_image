@@ -10,6 +10,15 @@ function task(): TaskRecord {
     ] } }
 }
 describe('async view state and refresh', () => {
+  it('summarizes concurrent phases and keeps the completed count after a pause', () => {
+    const record = task()
+    record.asyncGeneration!.slots.push(
+      { index: 1, phase: 'downloading', remoteId: 'b', results: [] },
+      { index: 2, phase: 'saved', results: [{ url: 'saved', imageId: 'a' }] },
+    )
+    expect(asyncTaskLabel(record)).toBe('处理中 · 已完成 1/3')
+    expect(asyncTaskLabel(pauseAsyncTask(record))).toBe('已暂停 · 已完成 1/3')
+  })
   it('refresh leaves async records resumable without writing over another tab', () => {
     const record = task(); const result = markInterruptedRunningTasks([record], 100)
     expect(result.tasks[0].status).toBe('paused')
