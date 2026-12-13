@@ -12,10 +12,6 @@ export function outputFormatForModel(format: TaskParams['output_format'], model:
   return format === 'gif' && !supportsGifOutput(model) ? DEFAULT_PARAMS.output_format : format
 }
 
-export function supportsOutputCompression(format: TaskParams['output_format']) {
-  return format === 'jpeg' || format === 'webp'
-}
-
 export function getOutputImageLimitForSettings(settings: AppSettings) {
   return MAX_OPENAI_OUTPUT_IMAGES
 }
@@ -27,22 +23,13 @@ export function normalizeParamsForSettings(
 ): TaskParams {
   const activeProfile = getActiveApiProfile(settings)
   const outputImageLimit = getOutputImageLimitForSettings(settings)
-  const nextParams: TaskParams = {
-    ...params,
+  return {
+    // 复用旧任务时，已移除的选项不能带入新任务记录。
+    ...DEFAULT_PARAMS,
     output_format: outputFormatForModel(params.output_format, activeProfile.model),
     size: normalizeImageSize(params.size) || DEFAULT_PARAMS.size,
     n: Math.min(outputImageLimit, Math.max(1, params.n || DEFAULT_PARAMS.n)),
   }
-
-  if (activeProfile.provider === 'openai' && activeProfile.codexCli) {
-    nextParams.quality = DEFAULT_PARAMS.quality
-  }
-
-  if (!supportsOutputCompression(nextParams.output_format)) {
-    nextParams.output_compression = DEFAULT_PARAMS.output_compression
-  }
-
-  return nextParams
 }
 
 export function getChangedParams(current: TaskParams, next: TaskParams): Partial<TaskParams> {

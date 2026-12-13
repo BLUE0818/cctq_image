@@ -1,7 +1,7 @@
 import type { ApiProfile, AsyncImageResult, AsyncRemoteStatus, TaskParams } from '../types'
 import { dataUrlToBlob, imageDataUrlToPngBlob, maskDataUrlToPngBlob } from './canvasImage'
 import { assertImageInputPayloadSize, assertMaskEditFileSize, createApiResponseError, MIME_MAP, pickActualParams, type CallApiOptions } from './imageApiShared'
-import { outputFormatForModel, supportsOutputCompression } from './paramCompatibility'
+import { outputFormatForModel } from './paramCompatibility'
 
 export const CCTQ_ORIGIN = 'https://www.cctq.ai'
 const API_ROOT = `${CCTQ_ORIGIN}/v1/images`
@@ -60,12 +60,11 @@ export async function prepareAsyncImageRequest(opts: CallApiOptions, profile: Ap
   const format = outputFormatForModel(params.output_format, profile.model)
   const prompt = `Use the following text as the complete prompt. Do not rewrite it:\n${opts.prompt}`
   const common: Record<string, unknown> = { model: profile.model, prompt, n: 1, size: params.size,
-    output_format: format, moderation: params.moderation, async: true, stream: false }
+    output_format: format, async: true, stream: false }
   if (format === 'gif') {
     common.frame_count = 12
     common.frame_duration_ms = 200
   }
-  if (supportsOutputCompression(format) && params.output_compression != null) common.output_compression = params.output_compression
   if (!inputImageDataUrls.length) {
     if (maskDataUrl) throw new Error('遮罩缺少主图')
     return { url: `${API_ROOT}/generations`, init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(common) } }
